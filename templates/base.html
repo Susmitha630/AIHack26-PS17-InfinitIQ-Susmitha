@@ -11,15 +11,15 @@
 {% for c,m in get_flashed_messages(with_categories=true) %}<div class="alert alert-{{c}}">{{m}}</div>{% endfor %}{% block body %}{% endblock %}</div>
 <footer class="text-center small text-muted pb-4">Demo project (AI Hackathon 2026, Team InfinitIQ). All data and coordinates are simulated or approximate.</footer>
 
-<!-- JanaSeva AI Large Assistant Panel (Multi-Language + Voice Recording + Optional Audio) -->
-<div class="position-fixed bottom-0 end-0 p-3" style="z-index:1060">
+<!-- JanaSeva AI Large Assistant Panel (Multi-Language + Voice Recording + Text & Sound) -->
+<div class="position-fixed bottom-0 end-0 p-2 p-sm-3" style="z-index:1060">
   <button id="jsChatToggle" class="btn btn-teal shadow" type="button"><i class="bi bi-robot"></i> JanaSeva AI</button>
-  <div id="jsChatBox" class="card shadow-lg mt-2 p-4 d-none" style="width:560px;max-width:95vw;max-height:82vh;display:flex;flex-direction:column">
+  <div id="jsChatBox" class="card shadow-lg mt-2 p-3 p-sm-4">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 pb-2 mb-2 border-bottom">
       <b><i class="bi bi-robot text-primary"></i> JanaSeva AI Assistant</b>
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <label for="jsChatLang" class="small fw-bold mb-0">Language:</label>
-        <select id="jsChatLang" class="form-select form-select-sm" style="min-width:165px;width:auto">
+        <select id="jsChatLang" class="form-select form-select-sm" style="min-width:155px;width:auto">
           <option value="en">English</option>
           <option value="te">Telugu (తెలుగు)</option>
           <option value="hi">Hindi (हिन्दी)</option>
@@ -43,24 +43,24 @@
           <option value="de">German (Deutsch)</option>
           <option value="ru">Russian (Русский)</option>
         </select>
-        <button id="jsAudioToggle" type="button" class="btn btn-sm btn-outline-secondary" data-audio="off" title="Toggle voice/audio reply"><i class="bi bi-volume-mute"></i> Audio: Off</button>
-        <button id="jsListenSummary" type="button" class="btn btn-sm btn-outline-primary" title="Play audio explanation now"><i class="bi bi-volume-up"></i> Play Audio</button>
-        <button id="jsChatClose" type="button" class="btn btn-sm btn-outline-secondary">&times;</button>
+        <button id="jsAudioToggle" type="button" class="btn btn-sm btn-outline-secondary" data-audio="off" title="Toggle automatic voice/audio reply"><i class="bi bi-volume-mute"></i> Audio: Off</button>
+        <button id="jsListenSummary" type="button" class="btn btn-sm btn-outline-primary" title="Speak answer aloud now"><i class="bi bi-volume-up"></i> Play Audio</button>
+        <button id="jsChatClose" type="button" class="btn btn-sm btn-outline-secondary" aria-label="Close">&times;</button>
       </div>
     </div>
-    <div id="jsChatLog" class="small bg-light rounded p-3 mb-3 flex-grow-1" style="min-height:240px;max-height:46vh;overflow-y:auto">
-      Ask about any civic problem (water, electricity, roads, sanitation, drainage, health, education, agriculture, safety, or complaint tracking) in English, Telugu, mixed text, or any selected language. Use the microphone button to record your spoken doubt.
+    <div id="jsChatLog" class="small bg-light rounded p-3 mb-2" style="flex:1 1 auto;min-height:150px;max-height:36vh;overflow-y:auto">
+      Ask any doubt or civic question in English, Telugu, mixed text, or any selected language. Type below or tap <b>Record</b> to speak and hear the answer.
     </div>
     <div class="d-flex flex-wrap gap-1 mb-2" id="jsQuickChips">
-  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:.75rem" data-q="Ma street lo 3 days nundi neellu ravatledu">Water Issue</button>
-  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:.75rem" data-q="Kurnool lo road meeda pedda pothole undi">Road Pothole</button>
-  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:.75rem" data-q="How do I track my complaint step by step?">Track Steps</button>
-  <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:.75rem" data-q="నీళ్లు రావడం లేదు - ఏ శాఖకు ఫిర్యాదు చేయాలి?">తెలుగు సహాయం</button>
-</div>
-    <div class="input-group">
-      <input id="jsChatInput" type="text" class="form-control" placeholder="Type your doubt or record your voice...">
-      <button id="jsChatMic" type="button" class="btn btn-outline-secondary" title="Record voice doubt"><i class="bi bi-mic"></i> Record</button>
-      <button id="jsChatSend" type="button" class="btn btn-teal">Ask</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:.75rem" data-q="Ma street lo 3 days nundi neellu ravatledu">Water Issue</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:.75rem" data-q="Kurnool lo road meeda pedda pothole undi">Road Pothole</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:.75rem" data-q="How do I track my complaint step by step?">Track Steps</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size:.75rem" data-q="నీళ్లు రావడం లేదు - ఏ శాఖకు ఫిర్యాదు చేయాలి?">తెలుగు సహాయం</button>
+    </div>
+    <div class="input-group flex-nowrap" style="flex-shrink:0">
+      <input id="jsChatInput" type="text" class="form-control" placeholder="Type your doubt here or tap Record..." autocomplete="off">
+      <button id="jsChatMic" type="button" class="btn btn-outline-secondary text-nowrap" title="Record voice doubt"><i class="bi bi-mic"></i> Record</button>
+      <button id="jsChatSend" type="button" class="btn btn-teal text-nowrap">Ask</button>
     </div>
   </div>
 </div>
@@ -71,29 +71,85 @@ const tgl=document.getElementById('jsChatToggle'),box=document.getElementById('j
 const logEl=document.getElementById('jsChatLog'),inpEl=document.getElementById('jsChatInput'),sndBtn=document.getElementById('jsChatSend');
 const micBtn=document.getElementById('jsChatMic'),spkBtn=document.getElementById('jsListenSummary'),audTgl=document.getElementById('jsAudioToggle'),lngEl=document.getElementById('jsChatLang');
 let audioEnabled=false,lastReplyText='',lastLocale='en-IN';
-tgl.onclick=()=>{box.classList.toggle('d-none');if(!box.classList.contains('d-none'))inpEl.focus()};
-cls.onclick=()=>{box.classList.add('d-none');if('speechSynthesis' in window)window.speechSynthesis.cancel()};
-audTgl.onclick=()=>{audioEnabled=!audioEnabled;audTgl.dataset.audio=audioEnabled?'on':'off';audTgl.className='btn btn-sm '+(audioEnabled?'btn-primary':'btn-outline-secondary');audTgl.innerHTML='<i class="bi bi-'+(audioEnabled?'volume-up':'volume-mute')+'"></i> '+(audioEnabled?'Audio: On':'Audio: Off');if(!audioEnabled&&'speechSynthesis' in window)window.speechSynthesis.cancel()};
-function speakText(txt,locale){if(!('speechSynthesis' in window)||!txt)return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt.replace(/[*#•🚨💧⚡🛣️♻️🏥🎓🌾🛡️🔍🔗🌧️👋]/g,''));u.lang=locale||'en-IN';window.speechSynthesis.speak(u)}
-spkBtn.onclick=()=>{const target=lastReplyText||(document.querySelector('h1,h2')?.innerText+' — '+document.body.innerText.slice(0,260));speakText(target,lastLocale)};
-async function askBot(forceAudio=false){const q=inpEl.value.trim();if(!q)return;logEl.innerHTML+='<div class="mt-2"><b>You:</b> '+q+'</div>';inpEl.value='';
-const wantAudio=Boolean(audioEnabled||forceAudio);
-let j=null;try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,lang:lngEl.value,audio:wantAudio})});j=await r.json();}catch(err){logEl.innerHTML+='<div class="mt-2 text-danger small">Could not reach AI service. Please try again.</div>';return;}lastReplyText=j.reply;lastLocale=j.speech_locale||'en-IN';
-const fmtReply=j.reply.replace(/\*\*(.*?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
-logEl.innerHTML+='<div class="mt-2 p-2 bg-white rounded border"><div class="d-flex justify-content-between align-items-center mb-1"><b>JanaSeva AI</b><span class="badge bg-light text-dark border">'+j.lang_label+'</span></div>'+fmtReply+'</div>';
-logEl.scrollTop=logEl.scrollHeight;
-if(wantAudio){speakText(j.reply,lastLocale)}}
-document.querySelectorAll('#jsQuickChips [data-q]').forEach(b=>{b.onclick=()=>{inpEl.value=b.dataset.q;askBot(false)}});
-sndBtn.onclick=()=>askBot(false);
-inpEl.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();askBot(false)}});
+const LOCALE_MAP={en:'en-IN',te:'te-IN',hi:'hi-IN',ta:'ta-IN',kn:'kn-IN',ml:'ml-IN',mr:'mr-IN',bn:'bn-IN',gu:'gu-IN',pa:'pa-IN',or:'or-IN',as:'as-IN',ur:'ur-IN',ne:'ne-NP',sa:'hi-IN',es:'es-ES',fr:'fr-FR',ar:'ar-SA',zh:'zh-CN',ja:'ja-JP',de:'de-DE',ru:'ru-RU'};
+function setChatOpen(open){
+  if(!box)return;
+  box.style.display=open?'flex':'none';
+  if(open&&inpEl){setTimeout(()=>{try{inpEl.focus()}catch(e){}},40)}
+}
+if(tgl){tgl.onclick=()=>{const isOpen=box&&box.style.display==='flex';setChatOpen(!isOpen)}}
+if(cls){cls.onclick=()=>{setChatOpen(false);if('speechSynthesis' in window)window.speechSynthesis.cancel()}}
+if(audTgl){audTgl.onclick=()=>{audioEnabled=!audioEnabled;audTgl.dataset.audio=audioEnabled?'on':'off';audTgl.className='btn btn-sm '+(audioEnabled?'btn-primary':'btn-outline-secondary');audTgl.innerHTML='<i class="bi bi-'+(audioEnabled?'volume-up':'volume-mute')+'"></i> '+(audioEnabled?'Audio: On':'Audio: Off');if(!audioEnabled&&'speechSynthesis' in window)window.speechSynthesis.cancel()}}
+function speakText(txt,locale){
+  if(!('speechSynthesis' in window)||!txt)return;
+  try{
+    window.speechSynthesis.cancel();
+    const clean=String(txt).replace(/[*#•🚨💧⚡🛣️♻️🏥🎓🌾🛡️🔍🔗🌧️👋]/g,' ').replace(/\s+/g,' ').trim();
+    if(!clean)return;
+    const u=new SpeechSynthesisUtterance(clean);
+    const chosenLang=locale||LOCALE_MAP[lngEl?.value||'en']||'en-IN';
+    u.lang=chosenLang;
+    const voices=window.speechSynthesis.getVoices?window.speechSynthesis.getVoices():[];
+    const prefix=chosenLang.split('-')[0].toLowerCase();
+    const matched=voices.find(v=>v.lang&&v.lang.toLowerCase()===chosenLang.toLowerCase())||voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith(prefix+'-'));
+    if(matched)u.voice=matched;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+if(spkBtn){spkBtn.onclick=()=>{const target=lastReplyText||(document.querySelector('h1,h2')?.innerText+' — '+document.body.innerText.slice(0,260));speakText(target,lastLocale||LOCALE_MAP[lngEl?.value||'en']||'en-IN')}}
+function escapeHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function buildFallbackReply(q,langCode){
+  const label=lngEl?.options?.[lngEl.selectedIndex]?.text||'English';
+  if(langCode==='te'){
+    return 'మీ సందేహం ("'+q+'") గురించి స్పష్టమైన సమాచారం:\n• **ఫిర్యాదు చేయడానికి:** **Submit Complaint** పేజీలో 10 అంకెల మొబైల్ నంబర్, ప్రాంతం మరియు సమస్య వివరాలు ఇవ్వండి.\n• **స్థితి తెలుసుకోవడానికి:** **Track Complaint** పేజీలో ఫిర్యాదు ID లేదా మొబైల్ నంబర్ ద్వారా చూడవచ్చు.\n• **అత్యవసరమైతే:** **112**, **108**, **100**, లేదా **101** కు వెంటనే కాల్ చేయండి.';
+  }
+  return 'Answer for "'+q+'" ('+label+'):\n• **Report an issue:** Go to **Submit Complaint**, enter your 10-digit mobile number, choose or type your location, and describe the issue (by typing or voice).\n• **Track progress:** Open **Track Complaint** and search by your Complaint ID or mobile number.\n• **Emergencies:** Call **112** (Emergency), **108** (Ambulance), **100** (Police), or **101** (Fire) immediately.';
+}
+async function askBot(forceAudio=false){
+  const q=(inpEl?.value||'').trim();
+  if(!q){if(inpEl)inpEl.focus();return;}
+  setChatOpen(true);
+  logEl.innerHTML+='<div class="mt-2"><b>You:</b> '+escapeHtml(q)+'</div>';
+  inpEl.value='';
+  const wantAudio=Boolean(audioEnabled||forceAudio);
+  const selectedLang=lngEl?.value||'en';
+  let j=null;
+  try{
+    const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:q,lang:selectedLang,audio:wantAudio})});
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    j=await r.json();
+  }catch(err){
+    const fallback=buildFallbackReply(q,selectedLang);
+    j={reply:fallback,lang_label:lngEl?.options?.[lngEl.selectedIndex]?.text||'English',speech_locale:LOCALE_MAP[selectedLang]||'en-IN'};
+  }
+  const replyText=(j&&j.reply)?String(j.reply):buildFallbackReply(q,selectedLang);
+  lastReplyText=replyText;
+  lastLocale=(j&&j.speech_locale)||LOCALE_MAP[selectedLang]||'en-IN';
+  const badgeLabel=escapeHtml((j&&j.lang_label)||(lngEl?.options?.[lngEl.selectedIndex]?.text||'English'));
+  const fmtReply=escapeHtml(replyText).replace(/\*\*(.*?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>');
+  logEl.innerHTML+='<div class="mt-2 p-2 bg-white rounded border"><div class="d-flex justify-content-between align-items-center mb-1"><b>JanaSeva AI</b><span class="badge bg-light text-dark border">'+badgeLabel+'</span></div>'+fmtReply+'</div>';
+  logEl.scrollTop=logEl.scrollHeight;
+  if(wantAudio){speakText(replyText,lastLocale)}
+}
+document.querySelectorAll('#jsQuickChips [data-q]').forEach(b=>{b.onclick=()=>{if(inpEl){inpEl.value=b.dataset.q;askBot(false)}}});
+if(sndBtn){sndBtn.onclick=()=>askBot(false)}
+if(inpEl){inpEl.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();askBot(false)}})}
 const SR2=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(SR2&&micBtn){let rec=null,listening=false;micBtn.onclick=()=>{if(listening&&rec){rec.stop();return}rec=new SR2();rec.lang=(lngEl.value==='te'?'te-IN':lngEl.value==='hi'?'hi-IN':'en-IN');rec.interimResults=false;
-rec.onstart=()=>{listening=true;micBtn.classList.add('btn-danger');micBtn.innerHTML='<i class="bi bi-stop-circle"></i> Stop'};
-rec.onend=()=>{listening=false;micBtn.classList.remove('btn-danger');micBtn.innerHTML='<i class="bi bi-mic"></i> Record'};
-rec.onerror=()=>{listening=false;micBtn.classList.remove('btn-danger');micBtn.innerHTML='<i class="bi bi-mic"></i> Record'};
-rec.onresult=e=>{const spoken=e.results[0][0].transcript;inpEl.value=spoken;askBot(true)};rec.start()}}
+if(SR2&&micBtn){
+  let rec=null,listening=false;
+  micBtn.onclick=()=>{
+    if(listening&&rec){rec.stop();return}
+    rec=new SR2();
+    rec.lang=LOCALE_MAP[lngEl?.value||'en']||'en-IN';
+    rec.interimResults=false;
+    rec.onstart=()=>{listening=true;micBtn.classList.add('btn-danger');micBtn.innerHTML='<i class="bi bi-stop-circle"></i> Stop'};
+    rec.onend=()=>{listening=false;micBtn.classList.remove('btn-danger');micBtn.innerHTML='<i class="bi bi-mic"></i> Record'};
+    rec.onerror=()=>{listening=false;micBtn.classList.remove('btn-danger');micBtn.innerHTML='<i class="bi bi-mic"></i> Record'};
+    rec.onresult=e=>{const spoken=e.results[0][0].transcript;if(inpEl){inpEl.value=spoken;askBot(true)}};
+    rec.start();
+  }
+}
 </script>
-<script>
 // Universal Voice Input across all pages (attaches voice mic to any text/search/textarea field without its own mic)
 (function(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;

@@ -84,6 +84,9 @@ app.wsgi_app = VercelPathFixMiddleware(app.wsgi_app)
 app.secret_key = (os.environ.get("SECRET_KEY") or "").strip() or "janaseva-ps17-infinitiq-fixed-secret-2026"
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_NAME"] = "janaseva_admin_session"
+app.config["SESSION_COOKIE_PATH"] = "/"
+app.config["SESSION_COOKIE_SECURE"] = bool(os.environ.get("VERCEL"))
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
 app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
 WRITABLE_ROOT = Path("/tmp") if os.environ.get("VERCEL") else ROOT
@@ -1590,12 +1593,17 @@ def login():
                 valid_env_hash = False
 
         if valid_default or valid_env_plain or valid_env_hash:
+            session.clear()
             session.permanent = True
             session["admin"] = True
             session["admin_user"] = u or "admin"
+            session.modified = True
+            target_url = url_for("admin")
             if payload:
-                return jsonify(ok=True, redirect=url_for("admin"))
-            return redirect(url_for("admin"))
+                return jsonify(ok=True, redirect=target_url)
+            resp = redirect(target_url, code=303)
+            resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            return resp
         if payload:
             return jsonify(ok=False, error="Invalid credentials. Use username 'admin' and password 'InfinitIQ'."), 401
         flash("Invalid credentials. Use username 'admin' and password 'InfinitIQ'.", "danger")

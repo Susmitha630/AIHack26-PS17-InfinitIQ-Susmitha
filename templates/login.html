@@ -1,16 +1,35 @@
 {% extends "base.html" %}{% block body %}
 <h2 class="page-title"><i class="bi bi-person-lock"></i> Admin Login</h2>
 <div class="card p-4 col-md-5 mt-3 shadow-sm">
-  <form method="post" id="adminLoginForm">
-    <label class="form-label small fw-bold">Username</label>
-    <input class="form-control mb-2" id="admUser" name="user" placeholder="Username" value="admin" required>
-    <label class="form-label small fw-bold">Password</label>
-    <input class="form-control mb-3" id="admPass" type="password" name="password" placeholder="Password" required>
+  <form method="post" action="/admin/login" id="adminLoginForm">
+    <label class="form-label small fw-bold" for="admUser">Username</label>
+    <input class="form-control mb-2" id="admUser" name="user" placeholder="Username" value="admin" autocomplete="username" required>
+    <label class="form-label small fw-bold" for="admPass">Password</label>
+    <input class="form-control mb-3" id="admPass" type="password" name="password" placeholder="Password" autocomplete="current-password" required>
+    <div id="admErr" class="alert alert-danger py-2 small d-none"></div>
     <div class="d-flex gap-2">
-      <button type="submit" class="btn btn-teal flex-grow-1">Login</button>
+      <button type="submit" id="admSubmitBtn" class="btn btn-teal flex-grow-1">Login</button>
       <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('admUser').value='admin';document.getElementById('admPass').value='InfinitIQ';">Fill Credentials</button>
     </div>
   </form>
   <div class="small text-muted mt-3">Default Admin Credentials: <b>admin</b> / <b>InfinitIQ</b></div>
 </div>
+<script>
+(function(){
+  const form = document.getElementById('adminLoginForm');
+  const btn = document.getElementById('admSubmitBtn');
+  const err = document.getElementById('admErr');
+  if (!form || !btn) return;
+  form.addEventListener('submit', function(e){
+    btn.disabled = true;
+    btn.innerText = 'Signing in...';
+    if (err) { err.classList.add('d-none'); err.innerText = ''; }
+    // Reset button if browser stays on page after 8 seconds
+    setTimeout(function(){
+      btn.disabled = false;
+      btn.innerText = 'Login';
+    }, 8000);
+  });
+})();
+</script>
 {% endblock %}
