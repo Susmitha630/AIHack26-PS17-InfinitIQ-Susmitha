@@ -1,1 +1,16 @@
-{% extends "base.html" %}{% block body %}<h2 class="page-title"><i class="bi bi-person-lock"></i> Admin Login</h2><form method="post" class="card p-4 col-md-5 mt-3"><input class="form-control mb-2" name="user" placeholder="Username"><input class="form-control mb-2" type="password" name="password" placeholder="Password"><button class="btn btn-teal">Login</button></form>{% endblock %}
+{% extends "base.html" %}{% block body %}
+<h2 class="page-title"><i class="bi bi-person-lock"></i> Admin Login</h2>
+<div class="card p-4 col-md-5 mt-3 shadow-sm">
+  <form method="post" id="adminLoginForm">
+    <label class="form-label small fw-bold">Username</label>
+    <input class="form-control mb-2" id="admUser" name="user" placeholder="Username" value="admin" required>
+    <label class="form-label small fw-bold">Password</label>
+    <input class="form-control mb-3" id="admPass" type="password" name="password" placeholder="Password" required>
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-teal flex-grow-1">Login</button>
+      <button type="button" class="btn btn-outline-secondary" onclick="document.getElementById('admUser').value='admin';document.getElementById('admPass').value='InfinitIQ';">Fill Credentials</button>
+    </div>
+  </form>
+  <div class="small text-muted mt-3">Default Admin Credentials: <b>admin</b> / <b>InfinitIQ</b></div>
+</div>
+{% endblock %}

@@ -28,4 +28,7 @@
 </div>
 
 {% if dup %}<div class="alert alert-warning">Similar active complaint <b>{{dup[1]}}</b> detected in the same area; grouped under Master Incident <b>{{dup[0]}}</b> ({{affected_cnt}} linked reports). Your individual Complaint ID <b>{{cid}}</b> remains active and was not rejected.</div>{% endif %}
+<div class="alert alert-info small mb-3">
+  <i class="bi bi-diagram-3-fill"></i> <b>Smart Cross-Department Forwarding Active:</b> If your issue involves multi-stage work (such as drain cleaning followed by roadside silt/garbage removal, or pipeline repair followed by road patching), JanaSeva automatically forwards the follow-up task to the next department without requiring a second complaint.
+</div>
 <div class="alert alert-danger small mb-0">{{emergency}}</div>{% endblock %}

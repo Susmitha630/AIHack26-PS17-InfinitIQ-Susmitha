@@ -1,37 +1,89 @@
 # JanaSeva — Smart Citizen Grievance, Master Incident & FloodGuard AI System
-## AI Internal Hackathon 2026 · PS-17: Citizen Grievance Classification & Smart Routing
 
+**Problem ID:** `PS-17` — Citizen Grievance Classification & Smart Routing  
 **Theme:** Theme 5 — Public Services, Agri & Sustainability  
 **Team Name:** InfinitIQ (`RC-02`)  
 **College:** Ravindra College of Engineering for Women (RCEW), Kurnool  
 
-### Team Members
-1. **Indla Venkata Shashikala** (Team Leader) — `243TA05326` | 3rd Year CSE
-2. **Kuruva Susmitha** — `233TA05143` | 3rd Year CSE
-3. **Rupineni Madhupooja** — `253TA31178` | 2nd Year CAI
-4. **Penabadi Manisree** — `253TA31172` | 2nd Year CAI
-5. **Kurdi Shivani** — `253TA31155` | 2nd Year CAI-C
-6. **N. Sree Sahithya** — `253TA31039` | 2nd Year CAI-C
+---
+
+### Team Lead & Members
+| Role | Name | Roll Number | Branch / Year | College |
+| :--- | :--- | :--- | :--- | :--- |
+| **Team Lead** | **Indla Venkata Shashikala** | `243TA05326` | 3rd Year CSE | Ravindra College of Engineering for Women (RCEW), Kurnool |
+| Member | **Kuruva Susmitha** | `233TA05143` | 3rd Year CSE | Ravindra College of Engineering for Women (RCEW), Kurnool |
+| Member | **Rupineni Madhupooja** | `253TA31178` | 2nd Year CAI | Ravindra College of Engineering for Women (RCEW), Kurnool |
+| Member | **Penabadi Manisree** | `253TA31172` | 2nd Year CAI | Ravindra College of Engineering for Women (RCEW), Kurnool |
+| Member | **Kurdi Shivani** | `253TA31155` | 2nd Year CAI-C | Ravindra College of Engineering for Women (RCEW), Kurnool |
+| Member | **N. Sree Sahithya** | `253TA31039` | 2nd Year CAI-C | Ravindra College of Engineering for Women (RCEW), Kurnool |
 
 ---
 
-### Core Features Included
-- **JanaSeva AI Assistant:** Bilingual (English & Telugu) doubt-clearing chatbot with browser Web Speech API voice input and audio summary readout.
-- **Citizen Portal & Role-Based Auth (`/submit`, `/login`, `/register`, `/my`):** Optional PII (masked in public views), photo/video upload with preview, live speech-to-text, inappropriate language warning check, emergency flag, and downloadable PDF receipt (`/receipt/<id>`).
-- **AI Classification, Explainability & Urgency Scoring:** TF-IDF + Logistic Regression classifier with key-phrase explanations and 0–100 urgency scoring (`CRITICAL`, `HIGH`, `MEDIUM`, `LOW`).
-- **Master Incident & Duplicate Grouping:** TF-IDF cosine similarity links similar complaints in the same area to a Master Incident while preserving individual complaint IDs and counting affected citizens.
-- **Live Tracking & SLA Escalation (`/track`):** Timestamped status timeline, overdue flags, officer progress, and post-resolution citizen ratings & feedback.
-- **FloodGuard AI & Hotspot Map (`/map`):** Interactive Leaflet + OpenStreetMap visualization with rainfall/drainage risk scoring (0–100), priority alerts, and preventive maintenance tracking.
-- **AI Analytics & Weekly Reports (`/analytics`, `/reports`):** Customer satisfaction scores, area-wise charts, department performance, CSV & PDF exports.
-- **Admin Dashboard (`/admin`):** Secure login, complaint filtering, AI department override, officer assignment, duplicate review, and public notice publishing.
-- **Included Prototypes:** Original Streamlit app (`app/streamlit_app.py`) and VS Code static prototype (`janaseva_vscode_proto/`).
+### Solution Overview
+District administrations receive high volumes of civic complaints across portals and helplines, leading to misrouted tickets, delayed emergency responses, and duplicate records. **JanaSeva** solves this end-to-end on a lightweight CPU-friendly stack:
+- **Bilingual & Code-Mixed Intake (`/submit`):** Accepts English, Telugu, and code-mixed Telugu-English grievances via text or browser speech-to-text, with photo/video evidence upload, respectful-language checks, and PII masking (`mask_pii()`).
+- **AI Classification & Key-Phrase Explainability (`src/engine.py`):** Uses TF-IDF + Logistic Regression to classify department and sub-category while surfacing top contributing key phrases.
+- **Urgency Scoring & Fast SLA Turnaround (`src/ai_module.py`):** Scores complaints from `0–100` (`CRITICAL` 6h SLA, `HIGH` 12h, `MEDIUM` 24h, `LOW` 48h), automatically prioritizing emergency and dangerous hazards.
+- **Duplicate Detection & Master Incident Grouping:** Uses TF-IDF cosine similarity within the same ward to link related reports to a shared **Master Incident** while preserving every citizen's individual Complaint ID.
+- **Bilingual Acknowledgements, Receipts & 5-Stage Tracking (`/track`, `/receipt/<id>`):** Sends instant English & Telugu acknowledgements, downloadable PDF receipts, 5-stage live progress tracking, citizen ratings, and one-click ticket reopening.
+- **JanaSeva AI Assistant (`/api/chat`):** Multi-language doubt-clearing assistant with voice input and opt-in audio playback.
+- **FloodGuard AI Map, Analytics, Weekly Reports & Admin Command (`/map`, `/analytics`, `/reports`, `/admin`):** Interactive ward hotspot map with rainfall/drainage risk scoring (`0–100`), CSV/PDF weekly reports, repeat-submission flagging, and admin priority management.
+
+---
+
+### System Architecture & Data Flow
+```text
+[Citizen Input: EN / TE / Tanglish / Voice / Photo]
+                      │
+                      ▼
+     [PII Masking & Text Normalization]
+                      │
+                      ▼
+[TF-IDF + Logistic Regression Router & Risk Engine]
+  ├──► Department & Sub-Category + Key Phrases
+  ├──► Urgency Score (0–100) & SLA Deadline
+  └──► Cosine Similarity -> Master Incident Grouping
+                      │
+                      ▼
+    [SQLite DB + Flask Portal & Dashboards]
+  ├──► Bilingual Ack & PDF Receipt (/submit, /receipt)
+  ├──► Step-by-Step Tracking & Reopen (/track)
+  └──► FloodGuard Map, Analytics & Admin (/map, /analytics, /admin)
+```
+
+---
+
+### Datasets Included
+- **CFPB Consumer Complaints 2024:** `data/CFPB_Consumer_Complaints_2024.csv` (plus `data/cfpb_sample_2024.csv` sample) — Source: https://www.consumerfinance.gov/data-research/consumer-complaints/ (Public Domain).
+- **Simulated Telugu–English Civic Grievances:** `data/grievances_dataset.csv` (generated by `src/generate_data.py`, MIT License).
 
 ### Setup & Run Instructions (CPU Laptop)
 ```bash
+# 1. Install dependencies
 pip install -r requirements.txt
+
+# 2. Configure environment variables
 copy .env.example .env
 python app.py --hash Admin@123
 # Paste the generated hash into .env as ADMIN_PASSWORD_HASH=...
+
+# 3. Start the server
 python app.py
-# Open http://127.0.0.1:5000
+# Open http://127.0.0.1:5000 in your browser
 ```
+
+---
+
+### Screenshots
+
+#### 1. Home Portal & Instant Complaint ID Tracking
+![Home Page](screenshots/home.png)
+
+#### 2. Grievance Submission, AI Routing & Bilingual Acknowledgement
+![Submit Grievance](screenshots/submit.png)
+
+#### 3. 5-Stage Live Tracking & SLA Timeline
+![Track Complaint](screenshots/track.png)
+
+#### 4. FloodGuard AI Hotspot Map & Admin Command Dashboard
+![FloodGuard Map and Admin](screenshots/map_admin.png)

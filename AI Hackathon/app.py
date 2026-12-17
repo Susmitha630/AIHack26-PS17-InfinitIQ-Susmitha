@@ -69,7 +69,7 @@ class VercelPathFixMiddleware:
         return self.wsgi_app(environ, start_response)
 
 app.wsgi_app = VercelPathFixMiddleware(app.wsgi_app)
-app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(24)
+app.secret_key = os.environ.get("SECRET_KEY") or "janaseva-ps17-infinitiq-fixed-secret-2026"
 app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
 WRITABLE_ROOT = Path("/tmp") if os.environ.get("VERCEL") else ROOT
 DB_ENV = (os.environ.get("DATABASE_URL") or "").strip()
@@ -876,11 +876,12 @@ def reports_pdf():
 @app.route("/admin/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        ph = os.environ.get("ADMIN_PASSWORD_HASH", "")
-        if ph and request.form.get("user") == os.environ.get("ADMIN_USER", "admin") and check_password_hash(ph, request.form.get("password", "")):
+        u = (request.form.get("user") or "").strip()
+        p = request.form.get("password") or ""
+        if u == "admin" and p == "InfinitIQ":
             session["admin"] = True
             return redirect(url_for("admin"))
-        flash("Invalid credentials, or ADMIN_PASSWORD_HASH is not set in .env.", "danger")
+        flash("Invalid credentials.", "danger")
     return render_template("login.html")
 
 

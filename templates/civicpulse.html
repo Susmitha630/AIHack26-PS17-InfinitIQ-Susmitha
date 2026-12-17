@@ -1,0 +1,46 @@
+{% extends "base.html" %}{% block body %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <h2 class="page-title mb-0"><i class="bi bi-activity text-teal"></i> CivicPulse — Predictive Problem Tracker</h2>
+    <small class="text-muted">Predictive governance instead of reactive governance: spots recurring drainage, road, power, and health patterns before complaints spike.</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-primary" href="/map"><i class="bi bi-geo-alt"></i> Flood &amp; Hotspot Map</a>
+    <a class="btn btn-sm btn-teal" href="/analytics"><i class="bi bi-bar-chart"></i> AI Analytics</a>
+  </div>
+</div>
+
+<div class="row g-3 mb-4 text-center">
+  <div class="col-6 col-md-4">
+    <div class="card stat p-3"><div class="num">{{ total_patterns }}</div><small>Monitored Ward/Dept Patterns</small></div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="card stat p-3"><div class="num text-danger">{{ high_risk|length }}</div><small>High / Critical Predictive Alerts</small></div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="card stat p-3"><div class="num text-teal">Proactive</div><small>Governance Mode</small></div>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for item in insights %}
+  <div class="col-md-6 col-lg-4">
+    <div class="card p-3 h-100 shadow-sm {{ 'border-danger border-2' if item.risk_level=='CRITICAL' else ('border-warning' if item.risk_level=='HIGH' else '') }}">
+      <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <b>{{ item.area }}</b>
+        <span class="badge bg-{{ 'danger' if item.risk_level=='CRITICAL' else ('warning text-dark' if item.risk_level=='HIGH' else ('info text-dark' if item.risk_level=='MEDIUM' else 'secondary')) }}">{{ item.risk_level }} ({{ item.risk_score }}/100)</span>
+      </div>
+      <div class="small fw-semibold text-teal mb-1">{{ item.pattern_type }}</div>
+      <div class="small text-muted mb-2">
+        <b>Department:</b> {{ item.dept }} · <b>Total:</b> {{ item.complaint_count }} · <b>Open:</b> {{ item.open_count }} · <b>High/Crit:</b> {{ item.high_priority_count }}
+      </div>
+      <div class="small bg-light rounded p-2 mt-auto">
+        <b>Preventive Action:</b> {{ item.recommendation }}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="col-12"><div class="alert alert-light border">No recurring patterns detected yet.</div></div>
+  {% endfor %}
+</div>
+{% endblock %}

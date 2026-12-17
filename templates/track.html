@@ -1,16 +1,96 @@
-{% extends "base.html" %}{% block body %}<h2 class="page-title"><i class="bi bi-search"></i> Track Complaint</h2>
-<form class="d-flex gap-2 mb-3"><input class="form-control" name="id" value="{{cid}}" placeholder="JANASEVA-2026-0001"><button class="btn btn-teal">Track</button></form>
-{% if cid and not c %}<div class="alert alert-warning">No complaint found with that ID.</div>{% endif %}
+{% extends "base.html" %}{% block body %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <h2 class="page-title mb-0"><i class="bi bi-search"></i> Track Complaint</h2>
+  {% if c %}
+  <button type="button" class="btn btn-sm btn-outline-primary" onclick="if('speechSynthesis' in window){window.speechSynthesis.cancel();window.speechSynthesis.speak(new SpeechSynthesisUtterance('Complaint {{c.id}} is currently {{c.status}} under {{c.dept}} with {{c.priority}} priority level. SLA deadline is {{c.sla_due}}.'))}">
+    <i class="bi bi-volume-up"></i> Listen Status
+  </button>
+  {% endif %}
+</div>
+<form class="d-flex gap-2 my-3">
+  <input class="form-control" name="id" value="{{cid}}" placeholder="Enter Complaint ID (e.g., JANASEVA-2026-0001) or 10-digit Mobile Number">
+  <button class="btn btn-teal">Track</button>
+</form>
+
+{% if mobile_matches and mobile_matches|length > 1 %}
+<div class="card p-3 mb-3">
+  <h6 class="mb-2"><i class="bi bi-telephone-check text-teal"></i> Complaints Linked to Your Mobile Number ({{mobile_matches|length}})</h6>
+  <div class="list-group">
+    {% for m in mobile_matches %}
+    <a href="/track?id={{m.id}}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div><b>{{m.id}}</b> · {{m.dept}} ({{m.area}}) — <span class="text-muted small">{{m.description[:70]}}</span></div>
+      <span><span class="badge bg-{{'danger' if m.priority=='CRITICAL' else 'warning text-dark' if m.priority=='HIGH' else 'info text-dark' if m.priority=='MEDIUM' else 'secondary'}}">{{m.priority}}</span> <span class="badge bg-dark">{{m.status}}</span></span>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+{% if not cid %}
+<div class="alert alert-light border small mb-3">
+  <b>No login needed!</b> Enter your <b>Complaint ID</b> (e.g., <code>JANASEVA-2026-0001</code>) or your <b>10-digit Mobile Number</b> (or speak it using the mic button).
+</div>
+{% endif %}
+{% if cid and not c and not mobile_matches %}<div class="alert alert-warning">No complaint found for <b>{{cid}}</b>. Try <b>JANASEVA-2026-0001</b> or enter the 10-digit mobile number used during submission.</div>{% endif %}
 {% if c %}<div class="card p-3 mb-3"><div class="d-flex justify-content-between flex-wrap gap-2"><div><b>{{c.id}}</b> · submitted {{c.created}} · {{c.category}}</div><a class="btn btn-sm btn-outline-primary" href="/receipt/{{c.id}}"><i class="bi bi-download"></i> Receipt</a></div>
-<p class="mt-2">Department: {{c.dept}} · Priority: {{c.priority}} · Status: <b>{{c.status}}</b>{% if overdue %} <span class="badge bg-danger">SLA overdue, escalated</span>{% endif %}</p>
+{% set elvl = c.escalation_level or 2 %}
+<p class="mt-2">Department: {{c.dept}} · Priority: {{c.priority}} · Status: <b>{{c.status}}</b> · Authority: <span class="badge bg-{{ 'danger' if elvl>=4 else 'warning text-dark' if elvl==3 else 'teal' }}">{{ esc_roles.get(elvl, 'Level ' ~ elvl) }}</span>{% if overdue %} <span class="badge bg-danger">SLA EXCEEDED · AUTO-ESCALATED</span>{% endif %}</p>
 <p>SLA deadline: {{c.sla_due}} · Master incident: {{c.master_id}} ({{master}} affected report{{'s' if master!=1}})</p>
+{% if c.supervisor_note %}<div class="alert alert-warning py-2 small"><b>Level 3 Department Supervisor Review:</b> {{c.supervisor_note}}</div>{% endif %}
+{% if c.admin_action %}<div class="alert alert-danger py-2 small"><b>Level 4 Higher-Level Administrator Action:</b> {{c.admin_action}}</div>{% endif %}
 {% if master_row %}<p class="small text-muted">Master Incident Summary: {{master_row.title or master_row.sub}} ({{master_row.area}}, Status: {{master_row.status}})</p>{% endif %}
 <p class="text-muted">{{desc}}</p>
 {% if c.ai_reply_en %}<div class="alert alert-info"><b>AI Update:</b> {{c.ai_reply_en}}<br><small>{{c.ai_reply_te}}</small></div>{% endif %}
-{% if c.resolution %}<div class="alert alert-success mb-0"><b>Resolution:</b> {{c.resolution}}</div>{% endif %}</div>
+{% if c.resolution %}<div class="alert alert-success mb-2"><b>Stage-{{c.handoff_stage or 1}} Resolution:</b> {{c.resolution}}</div>{% endif %}
+{% if c.root_cause %}<div class="alert alert-light border py-2 small mb-2"><b>RootCause AI:</b> {{ c.root_cause }} · <b>Citizen Impact:</b> <span class="badge bg-dark">{{ c.impact_score or 50 }}/100</span> <span class="text-muted">({{ c.impact_reason }})</span> · <b>Community Supporters:</b> <span class="badge bg-teal">{{ sup_count }}</span></div>{% endif %}
+{% if dept_tasks %}
+<div class="small mb-2"><b>Smart Department Coordination:</b>
+  {% for dt in dept_tasks %}<span class="badge bg-light text-dark border me-1">{{ dt.dept }} ({{ dt.role_type }}): {{ dt.responsibility }}</span>{% endfor %}
+</div>
+{% endif %}
+{% if parent_row %}
+<div class="alert alert-primary py-2 small mb-2">
+  <i class="bi bi-arrow-return-right"></i> <b>Auto-Forwarded Stage-2 Ticket:</b> Created automatically from <a href="/track?id={{parent_row.id}}" class="fw-bold">{{parent_row.id}}</a> ({{parent_row.dept}}) so you did not have to submit a second complaint.
+</div>
+{% endif %}
+{% if child_row %}
+<div class="alert alert-success border-start border-4 border-success py-2 small mb-0">
+  <i class="bi bi-forward-fill"></i> <b>Automatically Forwarded to Next Department:</b> Follow-up clearance was auto-routed to <b>{{child_row.dept}}</b> under linked ID <a href="/track?id={{child_row.id}}" class="fw-bold">{{child_row.id}}</a> (Status: <b>{{child_row.status}}</b>, SLA: {{child_row.sla_due}}).
+</div>
+{% elif suggested_wf %}
+<div class="alert alert-light border py-2 small mb-0">
+  <i class="bi bi-diagram-3 text-teal"></i> <b>Auto-Forwarding Workflow Enabled:</b> {{suggested_wf.stage_label}} — once primary cleaning finishes, JanaSeva automatically forwards roadside silt/garbage clearance to <b>{{suggested_wf.next_dept}}</b>.
+</div>
+{% endif %}
+</div>
 
-<div class="card p-3 mb-3"><h6>Progress Timeline</h6><div class="d-flex flex-wrap gap-2">{% for st in statuses %}<span class="badge {{ 'bg-teal' if st==c.status else 'bg-secondary' }}">{{st}}</span>{% endfor %}</div></div>
+<div class="card p-3 mb-3">
+  <h6>Step-by-Step Complaint Processing Status</h6>
+  <div class="d-flex flex-wrap gap-2 mb-3">{% for st in statuses %}<span class="badge {{ 'bg-teal' if st==c.status else 'bg-secondary' }}">{{st}}</span>{% endfor %}</div>
+  <div class="list-group">
+    {% for s in steps %}
+    <div class="list-group-item py-2">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <b>{{s.title}}</b>
+        <span class="badge {{ 'bg-success' if s.badge=='Completed' else 'bg-primary' if s.badge=='Current Stage' else 'bg-secondary' }}">{{s.badge}}</span>
+      </div>
+      <div class="small text-muted mt-1">{{s.description}}</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
 
+{% if esc_events %}
+<h5>Escalation &amp; Authority Workflow Log</h5>
+<ul class="list-group mb-4">
+  {% for e in esc_events %}
+  <li class="list-group-item small d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div><span class="badge bg-{{ 'danger' if e.to_level>=4 else 'warning text-dark' if e.to_level==3 else 'secondary' }}">Level {{e.to_level}}</span> <b>{{e.authority_role}}</b> — {{e.reason}}</div>
+    <span class="text-muted">{{e.created}}</span>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
 <h5>Status history</h5><ul class="list-group mb-4">{% for x in h %}<li class="list-group-item">{{x.ts}} · <b>{{x.status}}</b> · {{x.note}}</li>{% endfor %}</ul>
 
 <div class="card p-3"><h6>Citizen Feedback &amp; Rating</h6>
@@ -20,4 +100,109 @@
 <div class="col-md-3"><select name="rating" class="form-select" required><option value="">Rate (1-5)</option><option value="5">5 - Excellent</option><option value="4">4 - Good</option><option value="3">3 - Average</option><option value="2">2 - Poor</option><option value="1">1 - Very Poor</option></select></div>
 <div class="col-md-7"><input name="feedback" class="form-control" placeholder="Share feedback on resolution..."></div>
 <div class="col-md-2"><button class="btn btn-teal w-100">Submit</button></div>
-</form></div>{% endif %}{% endblock %}
+</form></div>
+
+<div class="card p-3 mt-3 border-start border-4 border-teal">
+  <h6 class="mb-1"><i class="bi bi-people-fill text-teal"></i> Community Problem Reporting — Also Affected? Add Support ({{ sup_count }})</h6>
+  <p class="small text-muted mb-2">Multiple citizens facing the same issue can add a supporting report using their 10-digit mobile number to raise community impact priority.</p>
+  <form method="post" class="row g-2">
+    <input type="hidden" name="cid" value="{{c.id}}">
+    <input type="hidden" name="action" value="support_issue">
+    <div class="col-md-3"><input type="tel" name="supporter_mobile" class="form-control form-control-sm" placeholder="Your 10-digit mobile" pattern="[0-9+ ]{10,14}" required></div>
+    <div class="col-md-6"><input name="feedback" class="form-control form-control-sm" placeholder="Optional note (e.g., affecting 15 houses in our lane)..."></div>
+    <div class="col-md-3"><button class="btn btn-sm btn-teal w-100"><i class="bi bi-hand-thumbs-up"></i> Support Issue</button></div>
+  </form>
+</div>
+
+{% if acc_logs %}
+<div class="card p-3 mt-3">
+  <h6 class="mb-2"><i class="bi bi-clock-history text-primary"></i> Accountability Timeline (Assignments, Actions, Evidence &amp; Updates)</h6>
+  <ul class="list-group list-group-flush small">
+    {% for al in acc_logs %}
+    <li class="list-group-item px-0 d-flex justify-content-between align-items-start flex-wrap gap-2">
+      <div>
+        <span class="badge bg-secondary">{{ al.event_type }}</span>
+        <b>{{ al.actor }}</b> — {{ al.detail }}
+        {% if al.evidence_ref %}<span class="badge bg-light text-dark border ms-1"><i class="bi bi-paperclip"></i> {{ al.evidence_ref }}</span>{% endif %}
+      </div>
+      <span class="text-muted">{{ al.created }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% if handoff_logs %}
+<div class="card p-3 mt-3 border-start border-4 border-primary">
+  <h6 class="mb-2"><i class="bi bi-diagram-3-fill text-primary"></i> Cross-Department Auto-Forwarding Chain</h6>
+  <ul class="list-group list-group-flush small">
+    {% for hf in handoff_logs %}
+    <li class="list-group-item px-0 d-flex justify-content-between align-items-start flex-wrap gap-2">
+      <div>
+        <a href="/track?id={{hf.source_cid}}" class="fw-bold">{{hf.source_cid}}</a> ({{hf.from_dept}})
+        <i class="bi bi-arrow-right mx-1"></i>
+        <a href="/track?id={{hf.target_cid}}" class="fw-bold text-success">{{hf.target_cid}}</a> ({{hf.to_dept}})
+        <div class="text-muted">{{hf.handoff_reason}}</div>
+      </div>
+      <span class="text-muted">{{hf.created}}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if not child_row %}
+<div class="card p-3 mt-3 border-start border-4 border-teal">
+  <h6 class="mb-1"><i class="bi bi-forward-fill text-teal"></i> Drain Cleaned, But Garbage / Silt Dropped on Roadside?</h6>
+  <p class="small text-muted mb-2">No need to submit a brand-new complaint! Click below (or speak) to automatically forward this complaint directly to <b>Sanitation &amp; Waste</b> for roadside garbage removal.</p>
+  <form method="post" class="row g-2">
+    <input type="hidden" name="cid" value="{{c.id}}">
+    <input type="hidden" name="action" value="forward_next">
+    <div class="col-md-8"><input name="feedback" class="form-control" placeholder="e.g., Drain was cleaned, but silt and garbage were dropped on the roadside..."></div>
+    <div class="col-md-4"><button class="btn btn-teal w-100"><i class="bi bi-send-check"></i> Auto-Forward to Next Dept</button></div>
+  </form>
+</div>
+{% endif %}
+
+{% if c.status in ('Resolved', 'Closed') %}
+<div class="card p-3 mt-3 border-start border-4 border-success">
+  <h6 class="mb-2"><i class="bi bi-patch-check-fill text-success"></i> Evidence-Based Resolution Verification</h6>
+  <div class="small text-muted mb-2">Verification Status: <span class="badge bg-{{ 'success' if c.citizen_confirmed else ('danger' if c.verification_status=='Disputed - Reopened' else 'warning text-dark') }}">{{ c.verification_status or 'Awaiting Citizen Confirmation' }}</span>
+  {% if c.before_after_score %}<span class="badge bg-teal ms-1">Before/After Change: {{ c.before_after_score }}%</span>{% endif %}</div>
+  {% if c.verification_summary %}<p class="small mb-2">{{ c.verification_summary }}</p>{% endif %}
+  {% if c.photo or c.after_photo %}
+  <div class="row g-2 mb-3">
+    {% if c.photo %}
+    <div class="col-md-6">
+      <div class="small fw-bold text-muted mb-1">Before Repair</div>
+      <img src="/uploads/{{c.photo}}" class="img-fluid rounded border" style="max-height:200px" alt="Before repair">
+    </div>
+    {% endif %}
+    {% if c.after_photo %}
+    <div class="col-md-6">
+      <div class="small fw-bold text-success mb-1">After Repair (Officer Proof)</div>
+      <img src="/uploads/{{c.after_photo}}" class="img-fluid rounded border border-success" style="max-height:200px" alt="After repair">
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+  <div class="row g-2">
+    <div class="col-md-6">
+      <form method="post" class="d-flex gap-2">
+        <input type="hidden" name="cid" value="{{c.id}}">
+        <input type="hidden" name="action" value="confirm_resolved">
+        <input name="feedback" class="form-control form-control-sm" placeholder="Optional confirmation note">
+        <button class="btn btn-sm btn-success text-nowrap"><i class="bi bi-check-lg"></i> Confirm Fixed</button>
+      </form>
+    </div>
+    <div class="col-md-6">
+      <form method="post" class="d-flex gap-2">
+        <input type="hidden" name="cid" value="{{c.id}}">
+        <input type="hidden" name="action" value="reopen">
+        <input name="feedback" class="form-control form-control-sm" placeholder="Explain if problem still remains...">
+        <button class="btn btn-sm btn-outline-danger text-nowrap"><i class="bi bi-arrow-counterclockwise"></i> Not Fixed (Reopen)</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endif %}{% endblock %}

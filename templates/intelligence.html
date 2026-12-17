@@ -1,0 +1,132 @@
+{% extends "base.html" %}{% block body %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div>
+    <h2 class="page-title mb-0"><i class="bi bi-cpu text-teal"></i> Civic Intelligence Hub (9-Engine Command View)</h2>
+    <small class="text-muted">RootCause AI, Community Support, Cross-Dept Coordination, Citizen Impact, Accountability, Disruption Alerts, Resource Planner, Knowledge Hub &amp; Repeat Prevention.</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-sm btn-outline-primary" href="/civicpulse"><i class="bi bi-activity"></i> CivicPulse</a>
+    <a class="btn btn-sm btn-teal" href="/admin"><i class="bi bi-kanban"></i> Admin Queue</a>
+  </div>
+</div>
+
+<!-- 6. Public Service Disruption Alerts -->
+<div class="card p-3 mb-4 border-start border-4 border-danger">
+  <h5 class="mb-2"><i class="bi bi-exclamation-triangle-fill text-danger"></i> Public Service Disruption Alerts ({{ disruption_alerts|length }})</h5>
+  <div class="row g-2">
+    {% for al in disruption_alerts %}
+    <div class="col-md-6">
+      <div class="p-2 border rounded bg-light h-100">
+        <div class="d-flex justify-content-between align-items-center">
+          <b>{{ al.alert_title }}</b>
+          <span class="badge bg-{{ 'danger' if al.severity=='CRITICAL' else ('warning text-dark' if al.severity=='HIGH' else 'info text-dark') }}">{{ al.severity }}</span>
+        </div>
+        <div class="small text-muted mt-1">{{ al.alert_message }}</div>
+      </div>
+    </div>
+    {% else %}
+    <div class="col-12 small text-muted">No active service disruption clusters detected yet.</div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- 1. RootCause AI & 2. Community Impact / Supporters -->
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="card p-3 h-100">
+      <h5 class="mb-2"><i class="bi bi-diagram-3-fill text-teal"></i> RootCause AI — Common Cause Clusters</h5>
+      {% for rc in root_causes %}
+      <div class="border-bottom py-2 small">
+        <div class="d-flex justify-content-between flex-wrap gap-1">
+          <b>{{ rc.area }} · {{ rc.dept }} ({{ rc.ticket_count }} tickets, {{ rc.supporter_count }} supporters)</b>
+          <span class="badge bg-secondary">Avg Risk {{ rc.avg_risk }}/100</span>
+        </div>
+        <div class="text-danger fw-semibold mt-1">Likely Root Cause: {{ rc.root_cause }}</div>
+        <div class="text-muted">Action: {{ rc.recommended_action }} · <a href="/track?id={{ rc.lead_cid }}">Inspect {{ rc.lead_cid }}</a></div>
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">No complaint clusters available yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card p-3 h-100">
+      <h5 class="mb-2"><i class="bi bi-people-fill text-primary"></i> High-Impact &amp; Community-Backed Issues</h5>
+      {% for ts in top_supported %}
+      <div class="border-bottom py-2 small">
+        <div class="d-flex justify-content-between">
+          <a href="/track?id={{ ts.id }}" class="fw-bold">{{ ts.id }}</a>
+          <span><span class="badge bg-teal">{{ ts.sup_cnt }} Supporters</span> <span class="badge bg-dark">Impact {{ ts.imp_score }}/100</span></span>
+        </div>
+        <div class="text-muted">{{ ts.area }} · {{ ts.dept }} · {{ ts.status }}</div>
+        <div class="mt-1">{{ ts.description[:110] }}{% if ts.description|length > 110 %}...{% endif %}</div>
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">No complaints recorded yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- 7. Smart Resource Planner -->
+<div class="card p-3 mb-4">
+  <h5 class="mb-2"><i class="bi bi-truck text-teal"></i> Smart Resource Planner — Field Crews &amp; Equipment</h5>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 small">
+      <thead><tr><th>Department</th><th>Pending</th><th>Critical</th><th>High</th><th>Recommended Crew</th><th>Teams</th><th>Suggested Gear / Resources</th><th>Workload</th></tr></thead>
+      <tbody>
+        {% for rp in resource_plan %}
+        <tr>
+          <td><b>{{ rp.dept }}</b></td>
+          <td>{{ rp.pending_count }}</td>
+          <td><span class="badge bg-danger">{{ rp.critical_count }}</span></td>
+          <td><span class="badge bg-warning text-dark">{{ rp.high_count }}</span></td>
+          <td>{{ rp.crew_name }}</td>
+          <td><b>{{ rp.recommended_teams }}</b></td>
+          <td class="text-muted">{{ rp.equipment }}</td>
+          <td><span class="badge bg-{{ 'danger' if rp.workload_level=='Peak Surge' else ('warning text-dark' if rp.workload_level=='Elevated' else 'secondary') }}">{{ rp.workload_level }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 8. AI Resolution Knowledge Hub & 9. Repeat-Issue Prevention Tracker -->
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card p-3 h-100">
+      <h5 class="mb-2"><i class="bi bi-journal-check text-success"></i> AI Resolution Knowledge Hub</h5>
+      {% for kb in kb_items %}
+      <div class="border-bottom py-2 small">
+        <div class="d-flex justify-content-between">
+          <b>{{ kb.source_cid }} · {{ kb.dept }} ({{ kb.area }})</b>
+          <span class="badge bg-success">{{ kb.similarity_pct }}% Match</span>
+        </div>
+        <div class="mt-1">{{ kb.resolution }}</div>
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">Resolved complaint playbooks will appear here as tickets are resolved.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card p-3 h-100">
+      <h5 class="mb-2"><i class="bi bi-shield-exclamation text-warning"></i> Repeat-Issue Prevention Tracker</h5>
+      {% for ri in repeat_issues %}
+      <div class="border-bottom py-2 small">
+        <div class="d-flex justify-content-between">
+          <b>{{ ri.area }} · {{ ri.dept }}</b>
+          <span class="badge bg-warning text-dark">{{ ri.repeat_count }} Tickets</span>
+        </div>
+        <div class="text-muted mt-1">{{ ri.prevention_plan }}</div>
+      </div>
+      {% else %}
+      <p class="small text-muted mb-0">No repeat-issue hotspots flagged yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -3,9 +3,43 @@
 <p class="small text-muted mb-1">Citizen: {{c.name or 'Anonymous'}} {{c.mobile}} · Area: {{c.area}}, {{c.district}} · Category: {{c.category}} · Submitted {{c.created}}</p>
 <p class="small text-muted mb-1">AI Dept: {{c.ai_dept}} / {{c.sub}} · Risk: <b>{{c.priority}} ({{c.score}}/100)</b> · Master incident {{c.master_id}} · SLA {{c.sla_due}}</p>
 <div class="alert alert-info small py-2"><b>AI Risk Explanation:</b> {{c.why}}</div>
-{% if c.photo %}<img src="/uploads/{{c.photo}}" class="img-fluid rounded mt-2" style="max-height:300px" alt="evidence">{% endif %}
+<div class="alert alert-light border small py-2">
+  <b>RootCause AI:</b> {{ rc_label }}<br>
+  <span class="text-muted"><b>Suggested Field Action:</b> {{ rc_action }}</span>
+  {% if c.secondary_depts %}<br><span class="text-teal fw-semibold"><b>Coordinated Departments:</b> {{ c.secondary_depts }}</span>{% endif %}
+</div>
+{% if kb_suggestions %}
+<div class="card bg-light p-2 mb-2 small">
+  <div class="fw-bold text-success mb-1"><i class="bi bi-journal-check"></i> AI Resolution Knowledge Hub (Similar Resolved Cases)</div>
+  {% for kb in kb_suggestions %}
+  <div class="mb-1"><b>{{ kb.source_cid }}</b> ({{ kb.similarity_pct }}% match): {{ kb.resolution }}</div>
+  {% endfor %}
+</div>
+{% endif %}
+{% if c.photo or c.after_photo %}
+<div class="row g-2 mt-2">
+  {% if c.photo %}
+  <div class="col-md-6">
+    <div class="small fw-bold text-muted mb-1">Before Repair (Citizen Evidence)</div>
+    <img src="/uploads/{{c.photo}}" class="img-fluid rounded border" style="max-height:240px" alt="Before repair">
+  </div>
+  {% endif %}
+  {% if c.after_photo %}
+  <div class="col-md-6">
+    <div class="small fw-bold text-success mb-1">After Repair (Officer Proof)</div>
+    <img src="/uploads/{{c.after_photo}}" class="img-fluid rounded border border-success" style="max-height:240px" alt="After repair">
+  </div>
+  {% endif %}
+</div>
+{% if c.verification_summary %}
+<div class="alert alert-secondary small py-2 mt-2 mb-0">
+  <b>Evidence Verification ({{ c.verification_status or 'Pending' }}):</b> {{ c.verification_summary }}
+  {% if c.before_after_score %}<span class="badge bg-teal ms-1">Visual Change: {{ c.before_after_score }}%</span>{% endif %}
+</div>
+{% endif %}
+{% endif %}
 <h6 class="mt-3">Internal remarks &amp; audit trail</h6><pre class="small">{{c.remarks or 'None'}}</pre><h6>History</h6><ul class="list-group">{% for x in h %}<li class="list-group-item small">{{x.ts}} · <b>{{x.status}}</b> · {{x.note}}{% if not x.public %} (internal){% endif %}</li>{% endfor %}</ul></div></div>
-<div class="col-lg-5"><div class="card p-4"><h5>Review &amp; Update Complaint</h5><form method="post" action="/admin/update/{{c.id}}">
+<div class="col-lg-5"><div class="card p-4"><h5>Review &amp; Update Complaint</h5><form method="post" action="/admin/update/{{c.id}}" enctype="multipart/form-data">
 <label class="form-label">Status</label><select name="status" class="form-select mb-2">{% for s in statuses %}<option {{'selected' if s==c.status}}>{{s}}</option>{% endfor %}</select>
 <label class="form-label">Assign department</label><select name="dept" class="form-select mb-2">{% for d in depts %}<option {{'selected' if d==c.dept}}>{{d}}</option>{% endfor %}</select>
 <label class="form-label">Assigned officer</label><input name="officer" class="form-control mb-2" value="{{c.officer or ''}}" placeholder="Officer name / ward team">
@@ -14,4 +48,46 @@
 <label class="form-label">New field info (triggers AI risk recalculation)</label><input name="new_info" class="form-control mb-2" placeholder="Optional field inspection update">
 <label class="form-label">Internal remark (private)</label><input name="remark" class="form-control mb-2">
 <label class="form-label">Update visible to citizen</label><input name="public_note" class="form-control mb-2">
-<label class="form-label">Resolution proof / details</label><textarea name="resolution" class="form-control mb-3" rows="3">{{c.resolution or ''}}</textarea><button class="btn btn-teal w-100">Save and notify citizen</button></form></div></div></div>{% endblock %}
+<label class="form-label">Escalation Authority Level</label>
+<select name="escalation_level" class="form-select mb-2">
+  {% set cur_el = c.escalation_level or 2 %}
+  <option value="2" {{'selected' if cur_el==2}}>Level 2 – Department Officer</option>
+  <option value="3" {{'selected' if cur_el==3}}>Level 3 – Department Supervisor Review</option>
+  <option value="4" {{'selected' if cur_el>=4}}>Level 4 – Higher-Level Administrator Action</option>
+</select>
+<label class="form-label">Level 3 – Department Supervisor Review / Update Request</label>
+<input name="supervisor_note" class="form-control mb-2" value="{{c.supervisor_note or ''}}" placeholder="Supervisor review note or update directive">
+<label class="form-label">Level 4 – Higher-Level Administrator Action</label>
+<input name="admin_action" class="form-control mb-2" value="{{c.admin_action or ''}}" placeholder="Administrative intervention / reassignment action">
+<label class="form-label fw-bold text-success"><i class="bi bi-camera"></i> Upload After-Repair Photograph (Prevents False Resolution Claims)</label>
+<input type="file" name="after_photo" class="form-control mb-2" accept=".jpg,.jpeg,.png,.mp4,.webm">
+<label class="form-label">Resolution proof / details (for verification)</label><textarea name="resolution" class="form-control mb-3" rows="3">{{c.resolution or ''}}</textarea><div class="p-2 rounded border bg-light mb-3">
+  <div class="form-check">
+    <input class="form-check-input" type="checkbox" name="forward_next_dept" value="1" id="fwdNext" {{ 'checked' if suggested_wf and not c.forwarded_to_cid else '' }}>
+    <label class="form-check-label small fw-bold text-teal" for="fwdNext"><i class="bi bi-forward-fill"></i> Auto-Forward to Next Department on Save (e.g., Roadside Garbage / Silt Clearance)</label>
+  </div>
+  <div class="row g-2 mt-1">
+    <div class="col-md-6">
+      <select name="next_dept" class="form-select form-select-sm">
+        {% for d in depts %}
+        <option value="{{d}}" {{ 'selected' if (suggested_wf and suggested_wf.next_dept==d) or (not suggested_wf and d=='Sanitation & Waste') else '' }}>Next Dept: {{d}}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-6">
+      <input name="handoff_note" class="form-control form-control-sm" value="{{ suggested_wf.default_desc if suggested_wf else '' }}" placeholder="Follow-up clearance note for next department">
+    </div>
+  </div>
+</div>
+<div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="mark_fake" value="1" id="mFake"><label class="form-check-label small text-danger fw-semibold" for="mFake">Flag &amp; close as unverified/fake report</label></div><button class="btn btn-teal w-100">Save and notify citizen</button></form>
+{% if c.forwarded_to_cid %}<div class="alert alert-success small mt-2 mb-0">Forwarded to Stage-2 ticket: <a href="/admin/c/{{c.forwarded_to_cid}}" class="fw-bold">{{c.forwarded_to_cid}}</a></div>{% endif %}
+{% if c.parent_cid %}<div class="alert alert-primary small mt-2 mb-0">Auto-forwarded from Stage-1 ticket: <a href="/admin/c/{{c.parent_cid}}" class="fw-bold">{{c.parent_cid}}</a></div>{% endif %}
+{% if esc_events %}
+<hr><h6 class="small fw-bold">Escalation Audit Log</h6>
+<ul class="list-group list-group-flush small">
+  {% for e in esc_events %}
+  <li class="list-group-item px-0"><b>L{{e.from_level}} &rarr; L{{e.to_level}}</b> ({{e.created}}): {{e.reason}}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+</div></div></div>{% endblock %}
