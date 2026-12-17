@@ -340,8 +340,8 @@ def answer_chatbot_doubt(question: str, lang: str = "en", audio_enabled: bool = 
         ans_en = '**Flood & Hotspot Map** shows ward complaint clusters and estimates flood risk (0–100) using rainfall and drainage sliders.'
         ans_te = '**Flood & Hotspot Map** వార్డుల వారీ ఫిర్యాదులు మరియు వర్షపాతం/డ్రైనేజీ స్లైడర్ల ఆధారంగా 0–100 వరద ముప్పు స్కోరును చూపిస్తుంది.'
     else:
-        ans_en = f"Answer for \"{raw_q}\":\n• **Civic issues:** Submit on **Submit Complaint** with your 10-digit mobile number, location, and issue details (or voice note) so AI routes it automatically.\n• **General or other doubts:** Please specify what you would like to know (step-by-step usage, department routing, SLA tracking, or general questions), and I will answer clearly in text and voice."
-        ans_te = f"\"{raw_q}\" గురించి సమాధానం:\n• **పౌర సమస్యలు:** **Submit Complaint** లో 10 అంకెల మొబైల్ నంబర్, ప్రాంతం మరియు సమస్య వివరాలు ఇవ్వండి—AI సరైన శాఖకు పంపుతుంది.\n• **ఇతర సందేహాలు:** మీకు ఏ అంశంపై స్పష్టత కావాలో ఇంకొంచెం వివరంగా అడగండి; నేను టెక్స్ట్ మరియు వాయిస్ రూపంలో స్పష్టమైన సమాధానం ఇస్తాను."
+        ans_en = "Regarding your question (" + raw_q + "): please share the civic issue or feature you need help with (such as water, electricity, roads, sanitation, health, education, agriculture, safety, or tracking ID JANASEVA-2026-0001) so I can give a direct answer."
+        ans_te = "మీ ప్రశ్న (" + raw_q + ") గురించి: మీకు ఏ సమస్య లేదా ఫీచర్ గురించి సహాయం కావాలో స్పష్టంగా చెప్పండి (నీళ్లు, కరెంట్, రోడ్లు, చెత్త/డ్రైనేజీ, ఆరోగ్యం, విద్య, వ్యవసాయం, భద్రత లేదా ఫిర్యాదు ట్రాకింగ్). నేను నేరుగా సమాధానం ఇస్తాను."
 
     chosen_text = ans_te if resp_lang == "te" else ans_en
     return {"reply": chosen_text, "en": ans_en, "te": ans_te, "lang": resp_lang, "lang_label": lang_label, "speech_locale": speech_locale, "speak_audio": bool(audio_enabled), "abusive": prof}
