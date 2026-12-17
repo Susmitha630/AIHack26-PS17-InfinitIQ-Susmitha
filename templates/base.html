@@ -155,16 +155,4 @@ rec.onresult=e=>{const spoken=e.results[0][0].transcript;inpEl.value=spoken;askB
   });
 })();
 </script>
-
-<script>
-(function(){
-  document.querySelectorAll('table').forEach(function(tbl){
-    if (tbl.closest('.table-responsive')) return;
-    var wrap = document.createElement('div');
-    wrap.className = 'table-responsive';
-    tbl.parentNode.insertBefore(wrap, tbl);
-    wrap.appendChild(tbl);
-  });
-})();
-</script>
 </body></html>
