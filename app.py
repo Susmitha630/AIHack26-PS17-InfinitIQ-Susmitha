@@ -70,8 +70,12 @@ class VercelPathFixMiddleware:
         path = environ.get("PATH_INFO", "")
         if path in ("/api/index", "/api/index.py", "/app", "/app.py", "/index", "/index.py"):
             orig = (
-                environ.get("HTTP_X_INVOKE_PATH")
+                environ.get("HTTP_X_FORWARDED_URI")
+                or environ.get("HTTP_X_ORIGINAL_URL")
+                or environ.get("HTTP_X_REWRITE_URL")
+                or environ.get("HTTP_X_INVOKE_PATH")
                 or environ.get("HTTP_X_MATCHED_PATH")
+                or environ.get("REQUEST_URI", "").split("?")[0]
                 or environ.get("RAW_URI", "").split("?")[0]
                 or "/"
             )
