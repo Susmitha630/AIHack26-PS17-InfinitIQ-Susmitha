@@ -1,9 +1,7 @@
-app/
-notebooks/
-janaseva_vscode_proto/
-janaseva.db
-*.db
+.venv/
 __pycache__/
-*.pyc
+*.db
+*.sqlite*
 .env
-*.zip
+uploads/
+reports/
