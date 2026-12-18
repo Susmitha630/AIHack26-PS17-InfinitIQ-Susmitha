@@ -160,6 +160,65 @@ router = load_or_train_router()
 (WRITABLE_ROOT / "reports").mkdir(exist_ok=True)
 
 
+
+_SQLITE_COMPAT_DONE = False
+def _ensure_sqlite_compat(conn):
+    global _SQLITE_COMPAT_DONE
+    if _SQLITE_COMPAT_DONE:
+        return
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(complaints)").fetchall()}
+        needed = {
+            "category": "TEXT DEFAULT 'Complaint'",
+            "ai_dept": "TEXT",
+            "dept": "TEXT",
+            "sub": "TEXT",
+            "priority": "TEXT DEFAULT 'MEDIUM'",
+            "score": "INTEGER DEFAULT 50",
+            "why": "TEXT",
+            "sla_due": "TEXT",
+            "status": "TEXT DEFAULT 'Submitted'",
+            "master_id": "TEXT",
+            "lang": "TEXT DEFAULT 'en'",
+            "photo": "TEXT",
+            "phrases": "TEXT",
+            "remarks": "TEXT",
+            "user_id": "TEXT",
+            "ai_reply_en": "TEXT",
+            "ai_reply_te": "TEXT",
+            "emergency_flag": "INTEGER DEFAULT 0",
+            "officer": "TEXT",
+            "escalated": "INTEGER DEFAULT 0",
+            "fake_flag": "INTEGER DEFAULT 0",
+            "escalation_level": "INTEGER DEFAULT 2",
+            "supporter_count": "INTEGER DEFAULT 0",
+            "impact_score": "INTEGER DEFAULT 50",
+            "impact_reason": "TEXT",
+            "secondary_depts": "TEXT",
+            "root_cause": "TEXT",
+        }
+        for col, col_def in needed.items():
+            if cols and col not in cols:
+                try:
+                    conn.execute(f"ALTER TABLE complaints ADD COLUMN {col} {col_def}")
+                except Exception:
+                    pass
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS department_tasks(
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                cid TEXT,
+                dept TEXT,
+                role_type TEXT,
+                responsibility TEXT,
+                status TEXT,
+                updated_at TEXT
+            )
+        """)
+        conn.commit()
+        _SQLITE_COMPAT_DONE = True
+    except Exception:
+        pass
+
 def connect_db():
     conn = sqlite3.connect(DB, timeout=30.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
@@ -168,11 +227,14 @@ def connect_db():
         conn.execute("PRAGMA busy_timeout=30000")
     except Exception:
         pass
+    _ensure_sqlite_compat(conn)
     return conn
 
 
 def db():
     if "db" not in g:
+        if not DB.exists() or DB.stat().st_size == 0:
+            init_db()
         g.db = connect_db()
     return g.db
 
@@ -397,12 +459,16 @@ def check_repeat_mobile_flag(mobile: str) -> tuple[int, str]:
 def next_complaint_id():
     year = datetime.now().year
     prefix = f"JANASEVA-{year}-"
-    row = db().execute("SELECT id FROM complaints WHERE id LIKE ? ORDER BY id DESC LIMIT 1", (prefix + "%",)).fetchone()
-    seq = 1
-    if row and row["id"]:
-        tail = row["id"].replace(prefix, "")
+    rows = db().execute("SELECT id FROM complaints WHERE id LIKE ?", (prefix + "%",)).fetchall()
+    max_seq = 0
+    for r in rows:
+        cid_val = (r["id"] if isinstance(r, sqlite3.Row) else r[0]) or ""
+        tail = cid_val.replace(prefix, "")
         if tail.isdigit():
-            seq = int(tail) + 1
+            val = int(tail)
+            if val > max_seq:
+                max_seq = val
+    seq = max_seq + 1
     while True:
         candidate = f"{prefix}{seq:04d}"
         exists = db().execute("SELECT 1 FROM complaints WHERE id=?", (candidate,)).fetchone()
@@ -683,7 +749,9 @@ def save_evidence(f, cid=""):
     if not (is_img or is_vid):
         raise ValueError("Evidence must be JPG/JPEG/PNG image or MP4/WEBM video (max 12 MB).")
     name = uuid.uuid4().hex + ext
-    f.save(WRITABLE_ROOT / "uploads" / name)
+    up_dir = WRITABLE_ROOT / "uploads"
+    up_dir.mkdir(parents=True, exist_ok=True)
+    f.save(up_dir / name)
     if cid:
         db().execute("INSERT INTO evidence_files(cid,filename,mime_type,uploaded_at) VALUES(?,?,?,?)", (cid, name, ext.lstrip("."), now()))
     return name
@@ -1042,168 +1110,243 @@ def _nearest_ward(lat: float, lon: float) -> str:
 
 @app.route("/submit", methods=["GET", "POST"])
 def submit():
-    if request.method == "GET":
-        return render_template("submit.html", areas=list(AREAS), wards_meta=WARDS, emergency=EMERGENCY)
-    f = request.form
-    desc = f.get("description", "").strip()
-    title = f.get("title", "").strip()
-    mobile_raw = "".join(ch for ch in f.get("mobile", "") if ch.isdigit())
-    loc_mode = (f.get("location_mode") or "preset").strip()
-    custom_loc = f.get("custom_location", "").strip()
-    lat_str = f.get("lat", "").strip()
-    lon_str = f.get("lon", "").strip()
-    area_input = f.get("area", "").strip()
-
-    if loc_mode in ("current", "other") and custom_loc:
-        area = custom_loc[:120]
-    elif area_input:
-        area = area_input[:120]
-    elif lat_str and lon_str:
-        try:
-            area = f"{_nearest_ward(float(lat_str), float(lon_str))} (GPS {float(lat_str):.4f}, {float(lon_str):.4f})"
-        except Exception:
-            area = WARDS[0][0]
-    else:
-        area = ""
-
-    if len(mobile_raw) < 10:
-        flash("Please enter a valid 10-digit Mobile Number (no email or password needed).", "danger")
-        return render_template("submit.html", areas=list(AREAS), wards_meta=WARDS, emergency=EMERGENCY, prefill=dict(f))
-    if not area:
-        flash("Please choose a location, use your current GPS location, or enter another address.", "danger")
-        return render_template("submit.html", areas=list(AREAS), wards_meta=WARDS, emergency=EMERGENCY, prefill=dict(f))
-    if len(desc) < 10:
-        flash("Please describe your problem in at least 10 characters (by voice or typing).", "danger")
-        return render_template("submit.html", areas=list(AREAS), wards_meta=WARDS, emergency=EMERGENCY, prefill=dict(f))
-
-    lang_check = detect_inappropriate_language(f"{title} {desc}")
-    if lang_check["flagged"]:
-        return render_template(
-            "submit.html",
-            areas=list(AREAS),
-            wards_meta=WARDS,
-            emergency=EMERGENCY,
-            profanity_warning=lang_check,
-            prefill=dict(f),
-        )
-
-    cid = next_complaint_id()
     try:
-        photo = save_evidence(request.files.get("photo"), cid=cid)
-    except ValueError as e:
-        flash(str(e), "danger")
-        return redirect(url_for("submit"))
+        if request.method == "GET":
+            return render_template("submit.html", areas=list(AREAS), wards_meta=WARDS, emergency=EMERGENCY)
+        f = request.form
+        desc = f.get("description", "").strip()
+        title = f.get("title", "").strip()
+        mobile_raw = "".join(ch for ch in f.get("mobile", "") if ch.isdigit())
+        loc_mode = (f.get("location_mode") or "preset").strip()
+        custom_loc = f.get("custom_location", "").strip()
+        lat_str = f.get("lat", "").strip()
+        lon_str = f.get("lon", "").strip()
+        area_input = f.get("area", "").strip()
 
-    # JanaSeva AI automatically detects BOTH Department and Problem Severity Level
-    combined_problem = (title + ". " if title else "") + desc
-    r = classify(combined_problem, area)
-    dept = r["department"]
+        if loc_mode in ("current", "other") and custom_loc:
+            area = custom_loc[:120]
+        elif area_input:
+            area = area_input[:120]
+        elif lat_str and lon_str:
+            try:
+                area = f"{_nearest_ward(float(lat_str), float(lon_str))} (GPS {float(lat_str):.4f}, {float(lon_str):.4f})"
+            except Exception:
+                area = WARDS[0][0]
+        else:
+            area = ""
 
-    d = find_dup(desc, area)
-    master = d[0] if d else cid
-    affected_cnt = 1
-    if d:
-        affected_cnt = db().execute("SELECT COUNT(*) FROM complaints WHERE master_id=?", (master,)).fetchone()[0] + 1
-        db().execute(
-            "INSERT INTO duplicate_links(master_id,duplicate_cid,similarity,status,created) VALUES(?,?,?,'Suggested',?)",
-            (master, cid, round(d[2], 3), now()),
+        if len(mobile_raw) < 10:
+            flash("Please enter a valid 10-digit Mobile Number (no email or password needed).", "danger")
+            return render_template("submit.html", areas=list(AREAS), wards_meta=WARDS, emergency=EMERGENCY, prefill=dict(f))
+        if not area:
+            flash("Please choose a location, use your current GPS location, or enter another address.", "danger")
+            return render_template("submit.html", areas=list(AREAS), wards_meta=WARDS, emergency=EMERGENCY, prefill=dict(f))
+        if len(desc) < 10:
+            flash("Please describe your problem in at least 10 characters (by voice or typing).", "danger")
+            return render_template("submit.html", areas=list(AREAS), wards_meta=WARDS, emergency=EMERGENCY, prefill=dict(f))
+
+        try:
+            lang_check = detect_inappropriate_language(f"{title} {desc}")
+        except Exception:
+            lang_check = {"flagged": False}
+        if lang_check.get("flagged"):
+            return render_template(
+                "submit.html",
+                areas=list(AREAS),
+                wards_meta=WARDS,
+                emergency=EMERGENCY,
+                profanity_warning=lang_check,
+                prefill=dict(f),
+            )
+
+        cid = next_complaint_id()
+        photo = ""
+        try:
+            photo = save_evidence(request.files.get("photo"), cid=cid)
+        except ValueError as e:
+            flash(str(e), "danger")
+            return redirect(url_for("submit"))
+        except Exception:
+            photo = ""
+
+        combined_problem = (title + ". " if title else "") + desc
+        try:
+            r = classify(combined_problem, area)
+        except Exception:
+            r = {"department": DEPTS[0], "sub_category": "General Civic Issue", "urgency_score": 0.5, "key_phrases": []}
+        dept = r.get("department") or DEPTS[0]
+
+        d = None
+        try:
+            d = find_dup(desc, area)
+        except Exception:
+            d = None
+        master = d[0] if d else cid
+        affected_cnt = 1
+        if d:
+            try:
+                affected_cnt = db().execute("SELECT COUNT(*) FROM complaints WHERE master_id=?", (master,)).fetchone()[0] + 1
+                db().execute(
+                    "INSERT INTO duplicate_links(master_id,duplicate_cid,similarity,status,created) VALUES(?,?,?,'Suggested',?)",
+                    (master, cid, round(d[2], 3), now()),
+                )
+            except Exception:
+                affected_cnt = 1
+
+        danger_words = ("live wire", "electric wire", "sparking", "shock", "fire", "gas leak", "manhole", "open manhole", "flood", "drowning", "accident", "bleeding", "unconscious", "collapse", "dengue", "contaminated", "కరెంట్ తీగ", "షాక్", "మంటలు", "ప్రమాదం")
+        is_emerg = any(w in combined_problem.lower() for w in danger_words)
+        try:
+            risk = evaluate_risk_and_priority(
+                title=title,
+                description=desc,
+                dept=dept,
+                base_ml_score=r.get("urgency_score", 0.5),
+                has_photo=bool(photo),
+                affected_count=affected_cnt,
+                emergency_flag=is_emerg,
+            )
+        except Exception:
+            risk = {"priority": "HIGH" if is_emerg else "MEDIUM", "score": 80 if is_emerg else 55, "explanation": "Rule-based fallback routing."}
+        pri = risk.get("priority", "MEDIUM")
+        score = risk.get("score", 55)
+        why = risk.get("explanation", "")
+        due = (datetime.now() + timedelta(hours=SLA_H.get(pri, 24))).strftime("%Y-%m-%d %H:%M:%S")
+
+        assigned_officer = "Duty Nodal Officer"
+        try:
+            dept_row = db().execute("SELECT head FROM departments WHERE name=?", (dept,)).fetchone()
+            if dept_row and dept_row["head"]:
+                assigned_officer = dept_row["head"]
+        except Exception:
+            pass
+
+        try:
+            ack = build_bilingual_acknowledgement(cid, dept, pri, due)
+        except Exception:
+            ack = {"en": f"Complaint {cid} registered.", "te": f"ఫిర్యాదు {cid} నమోదైంది."}
+        try:
+            ai_resp = generate_ai_response(title, desc, dept, pri, "Submitted", cid)
+        except Exception:
+            ai_resp = f"Complaint {cid} assigned to {dept}."
+        escalated_flag = 1 if pri == "CRITICAL" else 0
+        init_esc_level = 2
+        try:
+            fake_flag, fake_note = check_repeat_mobile_flag(mobile_raw)
+        except Exception:
+            fake_flag, fake_note = 0, ""
+        if fake_note:
+            why = f"{why} | {fake_note}"
+
+        auto_title = title if title else f"{r.get('sub_category', 'Civic Issue')} ({area})"
+
+        try:
+            root_cause_str, _ = infer_root_cause(desc, dept, r.get("sub_category", ""))
+        except Exception:
+            root_cause_str = "Infrastructure / Service Delay"
+        try:
+            sec_pairs = detect_secondary_departments(desc, dept, dlist())
+        except Exception:
+            sec_pairs = []
+        sec_dept_names = ", ".join(sd for sd, _ in sec_pairs)
+        try:
+            imp_score, imp_reason = compute_citizen_impact(db(), area, dept, desc, supporter_count=0, base_score=score)
+        except Exception:
+            imp_score, imp_reason = score, "Standard ward impact"
+        why = f"{why} | {imp_reason}"
+
+        conn = db()
+        # Ensure complaints table exists even if a custom schema was used
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS complaints(
+                id TEXT PRIMARY KEY,created TEXT,name TEXT,mobile TEXT,district TEXT,area TEXT,title TEXT,description TEXT,
+                category TEXT,ai_dept TEXT,dept TEXT,sub TEXT,priority TEXT,score INTEGER,why TEXT,sla_due TEXT,
+                status TEXT,master_id TEXT,lang TEXT,photo TEXT,phrases TEXT,remarks TEXT,user_id TEXT,
+                ai_reply_en TEXT,ai_reply_te TEXT,emergency_flag INTEGER,officer TEXT,escalated INTEGER,
+                fake_flag INTEGER,escalation_level INTEGER,supporter_count INTEGER,impact_score INTEGER,
+                impact_reason TEXT,secondary_depts TEXT,root_cause TEXT
+            )
+        """)
+        conn.execute(
+            """INSERT INTO complaints(
+                id,created,name,mobile,district,area,title,description,category,ai_dept,dept,sub,
+                priority,score,why,sla_due,status,master_id,lang,photo,phrases,remarks,
+                user_id,ai_reply_en,ai_reply_te,emergency_flag,officer,escalated,fake_flag,escalation_level,
+                supporter_count,impact_score,impact_reason,secondary_depts,root_cause
+            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                cid, now(), f.get("name", "").strip(), mobile_raw, f.get("district", "Kurnool").strip() or "Kurnool", area,
+                auto_title, desc, "Complaint", dept, dept, r.get("sub_category", "General"), pri, score, why, due,
+                "Submitted", master, f.get("lang", "en"), photo, ", ".join(r.get("key_phrases", [])), "",
+                None, ack.get("en", ""), ack.get("te", ""), 1 if is_emerg else 0, assigned_officer, escalated_flag, fake_flag, init_esc_level,
+                0, imp_score, imp_reason, sec_dept_names, root_cause_str,
+            ),
         )
+        for sd_name, sd_resp in sec_pairs:
+            try:
+                conn.execute(
+                    "INSERT INTO department_tasks(cid, dept, role_type, responsibility, status, updated_at) VALUES(?,?, 'Supporting', ?, 'Pending', ?)",
+                    (cid, sd_name, sd_resp, now()),
+                )
+            except Exception:
+                pass
+        try:
+            record_accountability_event(
+                conn, cid, "Submission & Routing", "Citizen / JanaSeva AI",
+                f"Registered {cid} under {dept} ({r.get('sub_category', 'General')}), Root Cause: {root_cause_str}. {imp_reason}",
+                evidence_ref=photo or "",
+            )
+        except Exception:
+            pass
+        log_msg = f"Complaint registered ({pri} risk, score {score}/100) and routed to {dept} ({assigned_officer})."
+        if d:
+            log_msg += f" Grouped under Master Incident {master} ({affected_cnt} affected reports; individual ID preserved)."
+        if escalated_flag:
+            log_msg += " Immediate CRITICAL administrator alert triggered."
+        try:
+            log(cid, "Submitted", log_msg)
+        except Exception:
+            pass
+        try:
+            role_2 = ESCALATION_ROLES[2] if isinstance(ESCALATION_ROLES, (list, tuple)) and len(ESCALATION_ROLES) > 2 else "Ward Nodal Officer"
+            conn.execute(
+                "INSERT INTO escalation_events(cid, from_level, to_level, authority_role, reason, actor, created) VALUES(?,?,?,?,?,?,?)",
+                (cid, 1, 2, role_2, f"Level 1 unique ID {cid} generated and routed to {dept} officer ({assigned_officer}) with SLA {due}.", "JanaSeva Intake Router", now()),
+            )
+        except Exception:
+            pass
+        conn.commit()
 
-    danger_words = ("live wire", "electric wire", "sparking", "shock", "fire", "gas leak", "manhole", "open manhole", "flood", "drowning", "accident", "bleeding", "unconscious", "collapse", "dengue", "contaminated", "కరెంట్ తీగ", "షాక్", "మంటలు", "ప్రమాదం")
-    is_emerg = any(w in combined_problem.lower() for w in danger_words)
-    risk = evaluate_risk_and_priority(
-        title=title,
-        description=desc,
-        dept=dept,
-        base_ml_score=r["urgency_score"],
-        has_photo=bool(photo),
-        affected_count=affected_cnt,
-        emergency_flag=is_emerg,
-    )
-    pri = risk["priority"]
-    score = risk["score"]
-    why = risk["explanation"]
-    due = (datetime.now() + timedelta(hours=SLA_H[pri])).strftime("%Y-%m-%d %H:%M:%S")
+        selected_lang = f.get("lang", "en")
+        if selected_lang not in ("en", "te"):
+            selected_lang = "en"
 
-    dept_row = db().execute("SELECT head FROM departments WHERE name=?", (dept,)).fetchone()
-    assigned_officer = (dept_row["head"] if dept_row and dept_row["head"] else "Duty Nodal Officer")
-
-    ack = build_bilingual_acknowledgement(cid, dept, pri, due)
-    ai_resp = generate_ai_response(title, desc, dept, pri, "Submitted", cid)
-    escalated_flag = 1 if pri == "CRITICAL" else 0
-    init_esc_level = 2
-    fake_flag, fake_note = check_repeat_mobile_flag(mobile_raw)
-    if fake_note:
-        why = f"{why} | {fake_note}"
-
-    auto_title = title if title else f"{r['sub_category']} ({area})"
-
-    root_cause_str, _ = infer_root_cause(desc, dept, r["sub_category"])
-    sec_pairs = detect_secondary_departments(desc, dept, dlist())
-    sec_dept_names = ", ".join(sd for sd, _ in sec_pairs)
-    imp_score, imp_reason = compute_citizen_impact(db(), area, dept, desc, supporter_count=0, base_score=score)
-    why = f"{why} | {imp_reason}"
-
-    db().execute(
-        """INSERT INTO complaints(
-            id,created,name,mobile,district,area,title,description,category,ai_dept,dept,sub,
-            priority,score,why,sla_due,status,master_id,lang,photo,phrases,remarks,
-            user_id,ai_reply_en,ai_reply_te,emergency_flag,officer,escalated,fake_flag,escalation_level,
-            supporter_count,impact_score,impact_reason,secondary_depts,root_cause
-        ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'',?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-        (
-            cid, now(), f.get("name", "").strip(), mobile_raw, f.get("district", "Kurnool").strip() or "Kurnool", area,
-            auto_title, desc, "Complaint", r["department"], dept, r["sub_category"], pri, score, why, due,
-            "Submitted", master, f.get("lang", "en"), photo, ", ".join(r["key_phrases"]), None,
-            ack["en"], ack["te"], 1 if is_emerg else 0, assigned_officer, escalated_flag, fake_flag, init_esc_level,
-            0, imp_score, imp_reason, sec_dept_names, root_cause_str,
-        ),
-    )
-    for sd_name, sd_resp in sec_pairs:
-        db().execute(
-            "INSERT INTO department_tasks(cid, dept, role_type, responsibility, status, updated_at) VALUES(?,?, 'Supporting', ?, 'Pending', ?)",
-            (cid, sd_name, sd_resp, now()),
+        return render_template(
+            "done.html",
+            cid=cid,
+            r=r,
+            dept=dept,
+            pri=pri,
+            score=score,
+            due=due,
+            why=why,
+            dup=d,
+            affected_cnt=affected_cnt,
+            ack=ack,
+            ai_resp=ai_resp,
+            lang=selected_lang,
+            officer=assigned_officer,
+            emergency=EMERGENCY,
         )
-    record_accountability_event(
-        db(), cid, "Submission & Routing", "Citizen / JanaSeva AI",
-        f"Registered {cid} under {dept} ({r['sub_category']}), Root Cause: {root_cause_str}. {imp_reason}",
-        evidence_ref=photo or "",
-    )
-    log_msg = f"Complaint registered ({pri} risk, score {score}/100) and routed to {dept} ({assigned_officer})."
-    if d:
-        log_msg += f" Grouped under Master Incident {master} ({affected_cnt} affected reports; individual ID preserved)."
-    if escalated_flag:
-        log_msg += " Immediate CRITICAL administrator alert triggered."
-    log(cid, "Submitted", log_msg)
-    db().execute(
-        "INSERT INTO escalation_events(cid, from_level, to_level, authority_role, reason, actor, created) VALUES(?,?,?,?,?,?,?)",
-        (cid, 1, 2, ESCALATION_ROLES[2], f"Level 1 unique ID {cid} generated and routed to {dept} officer ({assigned_officer}) with SLA {due}.", "JanaSeva Intake Router", now()),
-    )
-    db().commit()
-
-    selected_lang = f.get("lang", "en")
-    if selected_lang not in ("en", "te"):
-        selected_lang = "en"
-
-    return render_template(
-        "done.html",
-        cid=cid,
-        r=r,
-        dept=dept,
-        pri=pri,
-        score=score,
-        due=due,
-        why=why,
-        dup=d,
-        affected_cnt=affected_cnt,
-        ack=ack,
-        ai_resp=ai_resp,
-        lang=selected_lang,
-        officer=assigned_officer,
-        emergency=EMERGENCY,
-    )
-
-
+    except Exception as _submit_exc:
+        import traceback
+        print('SUBMIT ERROR:', traceback.format_exc())
+        try:
+            db().rollback()
+        except Exception:
+            pass
+        _err_msg = f"{type(_submit_exc).__name__}: {str(_submit_exc)[:180]}"
+        flash(f'Complaint could not be saved ({_err_msg}). Please retry.', 'danger')
+        return render_template('submit.html', areas=list(AREAS), wards_meta=WARDS, emergency=EMERGENCY, prefill=dict(request.form))
 @app.route("/receipt/<cid>")
 def receipt(cid):
     c = db().execute("SELECT * FROM complaints WHERE id=?", (cid.strip().upper(),)).fetchone()
@@ -1935,3 +2078,65 @@ if __name__ == "__main__":
         logging.getLogger("werkzeug").setLevel(logging.ERROR)
         print("Serving JanaSeva on http://127.0.0.1:5000")
         app.run(host="127.0.0.1", port=5000, debug=False)
+
+
+@app.errorhandler(500)
+def handle_500(err):
+    import traceback
+    tb = traceback.format_exc()
+    print("JanaSeva 500 error:", tb)
+    try:
+        flash("Something went wrong on the server. Please try again without an attachment or check your details.", "danger")
+        return redirect(request.referrer or url_for("home"))
+    except Exception:
+        return "Internal Server Error — please retry.", 500
+
+
+@app.errorhandler(404)
+def handle_404(err):
+    if request.path.startswith("/api/"):
+        return jsonify(ok=False, error="Not found"), 404
+    try:
+        return redirect(url_for("home"))
+    except Exception:
+        return "Not Found", 404
+
+
+# === V60 Serverless DB & Seed Bootstrap ===
+def _serverless_db_status():
+    db_url = (os.environ.get("DATABASE_URL") or os.environ.get("TURSO_DATABASE_URL") or "").strip()
+    is_vercel = bool(os.environ.get("VERCEL"))
+    engine = "sqlite-tmp" if is_vercel else "sqlite-local"
+    if db_url.startswith(("postgres://", "postgresql://")):
+        engine = "postgres-env"
+    elif db_url.startswith(("libsql://", "https://")):
+        engine = "libsql-env"
+    return {
+        "ok": True,
+        "vercel": is_vercel,
+        "engine": engine,
+        "db_path": str(DB),
+        "db_exists": DB.exists(),
+        "dataset_exists": (ROOT / "data" / "grievances_dataset.csv").exists(),
+        "model_exists": (ROOT / "models" / "grievance_router.pkl").exists(),
+    }
+
+@app.route("/api/health/serverless")
+def api_health_serverless():
+    try:
+        conn = connect_db()
+        cnt = conn.execute("SELECT COUNT(*) FROM complaints").fetchone()[0]
+        return jsonify(**_serverless_db_status(), complaints_count=cnt)
+    except Exception as exc:
+        return jsonify(ok=False, error=str(exc), **_serverless_db_status()), 200
+
+
+# === V66 Persistence & Sequence Hardening ===
+@app.route("/api/complaints/export")
+def api_complaints_export():
+    try:
+        conn = connect_db()
+        rows = [dict(r) for r in conn.execute("SELECT * FROM complaints ORDER BY created DESC LIMIT 200").fetchall()]
+        return jsonify(ok=True, count=len(rows), complaints=rows)
+    except Exception as exc:
+        return jsonify(ok=False, error=str(exc)), 200
